@@ -154,20 +154,23 @@ where \"%s\" is the name of the marked directory.
 will not execute if not true.
 
 Refer to Info node `(emacs)Compilation' for detail on `compile'."
-  (interactive nil dired-mode)
+  (interactive nil dired-mode eshell-mode)
 
-  (let* ((command (compilation-read-command (eval compile-command)))
-         (targets (dired-get-marked-files)))
+  (let ((buf (dired-noselect ".")))
+    (with-current-buffer buf
+      (let* ((command (compilation-read-command (eval compile-command)))
+             (targets (dired-get-marked-files)))
 
-    (if (mdired-directory-p targets)
-        (mapc (lambda (target)
-                (let ((new-name (format "*compilation - %s*" (file-name-nondirectory
-                                                              (directory-file-name target))))
-                      (default-directory target))
-                  (compilation-start command nil (lambda (_mode)
-                                                   new-name))))
-              targets)
-      (error "ERROR: All marked files must be directories"))))
+        (if (mdired-directory-p targets)
+            (mapc (lambda (target)
+                    (let ((new-name (format "*compilation - %s*" (file-name-nondirectory
+                                                                  (directory-file-name target))))
+                          (default-directory target))
+                      (compilation-start command nil (lambda (_mode)
+                                                       new-name))))
+                  targets)
+          (error "ERROR: All marked files must be directories")))
+      )))
 
 ;;;###autoload (autoload 'mdired-byte-recompile "mdired" nil '(dired-mode))
 (defun mdired-byte-recompile ()
@@ -175,21 +178,24 @@ Refer to Info node `(emacs)Compilation' for detail on `compile'."
 
 For all marked items, run either `byte-recompile-directory' if the item
 is a directory, or `byte-recompile-file' if the item is an Elisp file."
-  (interactive nil dired-mode)
+  (interactive nil dired-mode eshell-mode)
 
-  (let ((targets (dired-get-marked-files)))
-    (mapc (lambda (target)
-            (cond
-             ((file-directory-p target)
-              (let* ((default-directory target))
-                (byte-recompile-directory target)))
+  (let ((buf (dired-noselect ".")))
+    (with-current-buffer buf
+      (let ((targets (dired-get-marked-files)))
+        (mapc (lambda (target)
+                (cond
+                 ((file-directory-p target)
+                  (let* ((default-directory target))
+                    (byte-recompile-directory target)))
 
-             ((string-equal (file-name-extension target) "el")
-              (byte-recompile-file target))
+                 ((string-equal (file-name-extension target) "el")
+                  (byte-recompile-file target))
 
-             (t
-              (error "Invalid target for byte-compilation: %s" target))))
-          targets)))
+                 (t
+                  (error "Invalid target for byte-compilation: %s" target))))
+              targets)
+        nil))))
 
 
 (defun mdired--get-marked (tfilter &optional path)
@@ -219,24 +225,13 @@ If PATH is nil or a blank string, then the current directory is used."
               targets)))
       (user-error "“%s” is not a directory path" path))))
 
-;;;###autoload (autoload 'mdired-get-marked-basenames "mdired" nil t)
-(defun mdired-get-marked-basenames (&optional path)
-  "List of the basenames of marked items in PATH.
 
-- PATH : directory path
-
-If this command is run interactively, then a comma joined string of the
-marked items are stored in the `kill-ring', otherwise a list of the
-basenames of the marked items is returned.
-
-If PATH is nil or a blank string, then the current directory is used."
-
-  (interactive "DDirectory: ")
-  (mdired--get-marked (lambda (targets)
-                        (mapcar (lambda (p)
-                                  (car (last (file-name-split p))))
-                                targets))
-                      path))
+;;;###autoload (autoload 'mdired-basenames "mdired" nil t)
+(defun mdired-basenames (targets)
+  "Get basenames of TARGETS"
+  (mapcar (lambda (p)
+            (car (last (file-name-split p))))
+          targets))
 
 ;;;###autoload (autoload 'mdired-get-marked-items "mdired" nil t)
 (defun mdired-get-marked-items (&optional path)
@@ -253,6 +248,7 @@ If PATH is nil or a blank string, then the current directory is used."
   (interactive "DDirectory: ")
   (mdired--get-marked #'identity path))
 
+;;;###autoload (autoload 'mdired-get-marked-dirs "mdired" nil t)
 (defun mdired-get-marked-dirs (&optional path)
   "List of marked items in PATH.
 
@@ -271,6 +267,7 @@ If PATH is nil or a blank string, then the current directory is used."
                                     targets))
                       path))
 
+;;;###autoload (autoload 'mdired-get-marked-files "mdired" nil t)
 (defun mdired-get-marked-files (&optional path)
   "List of marked items in PATH.
 
@@ -289,16 +286,77 @@ If PATH is nil or a blank string, then the current directory is used."
                                     targets))
                       path))
 
-
+;;;###autoload (autoload 'mdired-count "mdired" nil t)
 (defun mdired-count (&optional _)
   "Get count of marked items."
-  (interactive "P" dired-mode)
-  (let* ((targets (dired-get-marked-files))
-         (count (length targets)))
+  (interactive "P" dired-mode eshell-mode)
 
-    (if (called-interactively-p 'any)
-        (message "Marked Items: %d" count)
-      count)))
+  (let ((buf (dired-noselect ".")))
+    (with-current-buffer buf
+      (let* ((targets (dired-get-marked-files))
+             (count (length targets)))
+
+        (if (called-interactively-p 'any)
+            (message "Marked Items: %d" count)
+          count)))))
+
+;;;###autoload (autoload 'mdired-mark "mdired" nil t)
+(defun mdired-mark (&rest pat)
+  "Mark with regexp PAT."
+
+  (interactive "sGlob: " eshell-mode)
+  (let* ((glob-targets (flatten-tree pat))
+         (targets (mapcar (lambda (x)
+                            (file-name-concat default-directory x))
+                          glob-targets))
+         (buf (dired-noselect ".")))
+
+    (mapc (lambda (filename)
+            (with-current-buffer buf
+              (when (dired-goto-file filename)
+                (dired-mark 1))))
+          targets)
+    nil))
+
+;;;###autoload (autoload 'mdired-unmark "mdired" nil t)
+(defun mdired-unmark (&rest pat)
+  "Mark with regexp PAT."
+
+  (interactive "sGlob: " eshell-mode)
+  (let* ((glob-targets (flatten-tree pat))
+         (targets (mapcar (lambda (x)
+                            (file-name-concat default-directory x))
+                          glob-targets))
+         (buf (dired-noselect ".")))
+
+    (mapc (lambda (filename)
+            (with-current-buffer buf
+              (when (dired-goto-file filename)
+                (dired-unmark 1))))
+          targets)
+    nil))
+
+;; (defun mdired-mark-file (file)
+;;   (interactive "fFile: ")
+
+;;   (let* ((filename (file-name-concat default-directory file))
+;;          (buf (dired-noselect ".")))
+;;     (message "File: %s" filename)
+
+;;     (with-current-buffer buf
+;;       (when (dired-goto-file filename)
+;;         (dired-mark 1)))))
+
+;; (defun mdired-unmark-file (file)
+;;   (interactive "fFile: ")
+
+;;   (let* ((filename (file-name-concat default-directory file))
+;;          (buf (dired-noselect ".")))
+;;     (message "File: %s" filename)
+
+;;     (with-current-buffer buf
+;;       (when (dired-goto-file filename)
+;;         (dired-unmark 1)))))
 
 (provide 'mdired)
 ;;; mdired.el ends here
