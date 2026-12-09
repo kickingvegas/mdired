@@ -37,6 +37,7 @@
 ;; If installed via `package-install', then all mdired commands are auto-loaded.
 
 ;;; Code:
+(require 'seq)
 (require 'dired)
 (require 'compile)
 
@@ -188,7 +189,116 @@ is a directory, or `byte-recompile-file' if the item is an Elisp file."
 
              (t
               (error "Invalid target for byte-compilation: %s" target))))
+          targets)))
+
+
+(defun mdired--get-marked (tfilter &optional path)
+  "List of TARGETS in PATH.
+
+- PATH : directory path
+
+If this command is run interactively, then a comma joined string of the
+marked items are stored in the `kill-ring', otherwise a list of the
+basenames of the marked items is returned.
+
+If PATH is nil or a blank string, then the current directory is used."
+
+  (let* ((path (if (or (not path)
+                       (string-equal path ""))
+                   "."
+                 path))
+         (buf (dired-noselect path)))
+
+    (if buf
+        (with-current-buffer buf
+          (let ((targets (funcall tfilter (dired-get-marked-files))))
+            (if (called-interactively-p 'any)
+                (let ((output (string-join targets ", ")))
+                  (kill-new output)
+                  (message "%s" output))
               targets)))
+      (user-error "“%s” is not a directory path" path))))
+
+;;;###autoload (autoload 'mdired-get-marked-basenames "mdired" nil t)
+(defun mdired-get-marked-basenames (&optional path)
+  "List of the basenames of marked items in PATH.
+
+- PATH : directory path
+
+If this command is run interactively, then a comma joined string of the
+marked items are stored in the `kill-ring', otherwise a list of the
+basenames of the marked items is returned.
+
+If PATH is nil or a blank string, then the current directory is used."
+
+  (interactive "DDirectory: ")
+  (mdired--get-marked (lambda (targets)
+                        (mapcar (lambda (p)
+                                  (car (last (file-name-split p))))
+                                targets))
+                      path))
+
+;;;###autoload (autoload 'mdired-get-marked-items "mdired" nil t)
+(defun mdired-get-marked-items (&optional path)
+  "List of marked items in PATH.
+
+- PATH : directory path
+
+If this command is run interactively, then a comma joined string of the
+marked items are stored in the `kill-ring', otherwise a list of the
+basenames of the marked items is returned.
+
+If PATH is nil or a blank string, then the current directory is used."
+
+  (interactive "DDirectory: ")
+  (mdired--get-marked #'identity path))
+
+(defun mdired-get-marked-dirs (&optional path)
+  "List of marked items in PATH.
+
+- PATH : directory path
+
+If this command is run interactively, then a comma joined string of the
+marked items are stored in the `kill-ring', otherwise a list of the
+basenames of the marked items is returned.
+
+If PATH is nil or a blank string, then the current directory is used."
+
+  (interactive "DDirectory: ")
+  (mdired--get-marked (lambda (targets)
+                        (seq-filter (lambda (e)
+                                      (file-directory-p e))
+                                    targets))
+                      path))
+
+(defun mdired-get-marked-files (&optional path)
+  "List of marked items in PATH.
+
+- PATH : directory path
+
+If this command is run interactively, then a comma joined string of the
+marked items are stored in the `kill-ring', otherwise a list of the
+basenames of the marked items is returned.
+
+If PATH is nil or a blank string, then the current directory is used."
+
+  (interactive "DDirectory: ")
+  (mdired--get-marked (lambda (targets)
+                        (seq-filter (lambda (e)
+                                      (file-regular-p e))
+                                    targets))
+                      path))
+
+
+(defun mdired-count (&optional _)
+  "Get count of marked items."
+  (interactive "P" dired-mode)
+  (let* ((targets (dired-get-marked-files))
+         (count (length targets)))
+
+    (if (called-interactively-p 'any)
+        (message "Marked Items: %d" count)
+      count)))
 
 (provide 'mdired)
 ;;; mdired.el ends here
