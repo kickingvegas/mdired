@@ -198,9 +198,10 @@ is a directory, or `byte-recompile-file' if the item is an Elisp file."
         nil))))
 
 
-(defun mdired--get-marked (tfilter &optional path)
-  "List of TARGETS in PATH.
+(defun mdired--get-marked (mfilter &optional path)
+  "List of marked items in PATH filtered by MFILTER.
 
+- MFILTER: filter to apply to marked items
 - PATH : directory path
 
 If this command is run interactively, then a comma joined string of the
@@ -217,7 +218,7 @@ If PATH is nil or a blank string, then the current directory is used."
 
     (if buf
         (with-current-buffer buf
-          (let ((targets (funcall tfilter (dired-get-marked-files))))
+          (let ((targets (funcall mfilter (dired-get-marked-files))))
             (if (called-interactively-p 'any)
                 (let ((output (string-join targets ", ")))
                   (kill-new output)
@@ -226,9 +227,14 @@ If PATH is nil or a blank string, then the current directory is used."
       (user-error "“%s” is not a directory path" path))))
 
 
-;;;###autoload (autoload 'mdired-basenames "mdired" nil t)
+;;;###autoload (autoload 'mdired-basenames "mdired" nil '(eshell-mode))
 (defun mdired-basenames (targets)
-  "Get basenames of TARGETS"
+  "Get basenames of TARGETS.
+
+- TARGETS: list of marked items
+
+Return list of basenames for all marked items."
+
   (mapcar (lambda (p)
             (car (last (file-name-split p))))
           targets))
@@ -240,8 +246,7 @@ If PATH is nil or a blank string, then the current directory is used."
 - PATH : directory path
 
 If this command is run interactively, then a comma joined string of the
-marked items are stored in the `kill-ring', otherwise a list of the
-basenames of the marked items is returned.
+marked items are stored in the `kill-ring'.
 
 If PATH is nil or a blank string, then the current directory is used."
 
@@ -250,13 +255,12 @@ If PATH is nil or a blank string, then the current directory is used."
 
 ;;;###autoload (autoload 'mdired-get-marked-dirs "mdired" nil t)
 (defun mdired-get-marked-dirs (&optional path)
-  "List of marked items in PATH.
+  "List of marked directories in PATH.
 
 - PATH : directory path
 
 If this command is run interactively, then a comma joined string of the
-marked items are stored in the `kill-ring', otherwise a list of the
-basenames of the marked items is returned.
+marked directories are stored in the `kill-ring'.
 
 If PATH is nil or a blank string, then the current directory is used."
 
@@ -269,13 +273,12 @@ If PATH is nil or a blank string, then the current directory is used."
 
 ;;;###autoload (autoload 'mdired-get-marked-files "mdired" nil t)
 (defun mdired-get-marked-files (&optional path)
-  "List of marked items in PATH.
+  "List of marked files in PATH.
 
 - PATH : directory path
 
 If this command is run interactively, then a comma joined string of the
-marked items are stored in the `kill-ring', otherwise a list of the
-basenames of the marked items is returned.
+marked files are stored in the `kill-ring'.
 
 If PATH is nil or a blank string, then the current directory is used."
 
@@ -300,10 +303,11 @@ If PATH is nil or a blank string, then the current directory is used."
             (message "Marked Items: %d" count)
           count)))))
 
-;;;###autoload (autoload 'mdired-mark "mdired" nil t)
+;;;###autoload (autoload 'mdired-mark "mdired" nil '(eshell-mode))
 (defun mdired-mark (&rest pat)
-  "Mark with regexp PAT."
+  "Mark Dired item(s) with glob PAT.
 
+This command is intended to be used in `eshell-mode'."
   (interactive "sGlob: " eshell-mode)
   (let* ((glob-targets (flatten-tree pat))
          (targets (mapcar (lambda (x)
@@ -318,9 +322,11 @@ If PATH is nil or a blank string, then the current directory is used."
           targets)
     nil))
 
-;;;###autoload (autoload 'mdired-unmark "mdired" nil t)
+;;;###autoload (autoload 'mdired-unmark "mdired" nil '(eshell-mode))
 (defun mdired-unmark (&rest pat)
-  "Mark with regexp PAT."
+  "Unmark Dired item(s) with glob PAT.
+
+This command is intended to be used in `eshell-mode'."
 
   (interactive "sGlob: " eshell-mode)
   (let* ((glob-targets (flatten-tree pat))
