@@ -22,7 +22,7 @@ Version: {{{version}}}
 
 #+TEXINFO: Copyright © 2026 @w{Charles Y. Choi}
 
-*mdired* is an Elisp package that provides commands for running [[https://en.wikipedia.org/wiki/Single_instruction,_multiple_data][SIMD]]-style operations on marked Dired ([[info:emacs#Dired]]) items.
+*mdired* is an Elisp package that provides commands for running [[https://en.wikipedia.org/wiki/Single_instruction,_multiple_data][SIMD]]-style operations on marked Dired ([[info:emacs#Dired]]) items. Many of the commands provided by *mdired* can be used in both Dired and Eshell.
 
 Please be advised: *mdired* can make irreversible changes to the file system if no prior checkpoint (typically via a source code management or backup tool) is available. Exercise caution.
 
@@ -86,7 +86,7 @@ Please be advised: *mdired* can make irreversible changes to the file system if 
   For all marked Dired items, call ~find-file~ and then run COMMAND on each item in sequential fashion. After this command has been run, any buffers that are modified will remain open and unsaved.
 
   COMMAND may be an interactive command or a named keyboard macro.
-  
+
   Note: ~mdired-do-command~ does /not/ check if a marked Dired item is a file or directory. The marked Dired item should handle COMMAND gracefully.
 
   How errors are handled by this command is controlled by the variable ~mdired-ignore-errors~.
@@ -121,12 +121,57 @@ Please be advised: *mdired* can make irreversible changes to the file system if 
 
   Refer to [[info:emacs#Compilation]] for detail on ~compile~.
 
+  This command can be used in Eshell.
+
 - Command: mdired-byte-recompile ::
 
   Byte recompile marked Elisp files or directories.
 
   For all marked items, run either ~byte-recompile-directory~ if the item is a directory, or ~byte-recompile-file~ if the item is an Elisp file.
 
+  This command can be used in Eshell.
+
+- Command: mdired-get-marked-items &optional PATH ::
+
+  List of marked items in PATH.
+
+  This command can be used in Eshell.
+
+- Command: mdired-get-marked-dirs &optional PATH ::
+
+  List of marked directories in PATH.
+
+  This command can be used in Eshell.
+
+- Command: mdired-get-marked-files &optional PATH ::
+
+  List of marked files in PATH.
+
+  This command can be used in Eshell.
+
+
+- Command: mdired-count &optional PATH ::
+
+  Get count of marked items at PATH.
+
+  This command can be used in Eshell.
+
+- Command: mdired-mark &rest PAT ::
+
+  Mark Dired item(s) in ~default-directory~ with glob PAT.
+
+  Use the glob pattern "*" to mark all items.
+
+  This command is intended to be used only in Eshell.
+
+
+- Command: mdired-unmark &rest PAT ::
+
+  Unmark Dired item(s) in ~default-directory~ with glob PAT.
+
+  Use the glob pattern "*" to unmark all items.
+
+  This command is intended to be used only in Eshell.
 
 ** Customization
 #+CINDEX: Customization
@@ -136,6 +181,56 @@ Please be advised: *mdired* can make irreversible changes to the file system if 
   If non-nil, ignore errors raised when iterating through marked Dired items.
 
   By default, *mdired* commands will stop forward iteration though remaining marked Dired items if an error is raised. This behavior can be overridden by setting this variable to a non-nil value. If non-nil, iteration occurs through all marked Dired items, regardless if an error occurs for any item.
+
+** Eshell Integration
+#+CINDEX: Eshell Integration
+
+*mdired* supports integration with Eshell (see [[info:eshell#Top]]), where many *mdired* commands can be invoked from the Eshell prompt. If the *mdired* command has a PATH argument that is omitted, then the command will implicitly use the current directory (~default-directory~).
+
+To use *mdired* in Eshell, a common frame configuration is to have two windows:
+
+1. A Dired window for a directory of interest.
+2. An Eshell window pointed as the same directory.
+
+From the Eshell prompt, the user can mark (or unmark) Dired items (files or directories) and issue commands on marked items.
+
+#+TEXINFO: @subheading Examples
+
+#+TEXINFO: @subsubheading Marking
+
+Given the current directory (~default-directory~) has the sub-directories ~docs~, ~lisp~, and ~tests~, they can be marked as follows from an Eshell prompt:
+
+#+begin_example
+  $ mdired-mark docs lisp tests
+#+end_example
+
+Both ~mdired-mark~ and ~mdired-unmark~ support Eshell globbing ([[info:eshell#Globbing]]).
+
+#+TEXINFO: @subsubheading Getting Marked Items
+
+Use the command ~mdired-get-marked-items~, passing an optional PATH argument to get a list of paths to the marked items. Omitting the PATH argument will implicitly use the ~default-directory~ for the Eshell buffer.
+
+#+begin_example
+  $ mdired-get-marked-items .
+#+end_example
+
+Marked items can be filtered by directory (~mdired-get-marked-dirs~) or by file (~mdired-get-marked-files~).
+
+If only the basename of marked items is desired, use the function ~mdired-basenames~ on the result of a ~mdired-get-marked-*~ command.
+
+#+begin_example
+  $ (mdired-basenames (mdired-get-marked-dirs))
+#+end_example
+
+#+TEXINFO: @subsubheading Looping
+
+A Eshell common task is to iterate through marked directories with a ~for~ loop. The following example illustrates this for when all the marked items are sub-directories to different ~git~ repositories.
+
+#+begin_example
+  $ for i in (mdired-get-marked-dirs) { cd $i; echo $i; git status; cd ..}
+#+end_example
+
+The above loop can be easily modified for user-specific behavior.
 
 
 * Feedback & Discussion

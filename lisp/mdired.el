@@ -316,7 +316,7 @@ This command is intended to be used in `eshell-mode'."
   (interactive "sGlob: " eshell-mode)
   (let* ((glob-targets (flatten-tree pat))
          (targets (mapcar (lambda (x)
-                            (file-name-concat default-directory x))
+                            (expand-file-name (file-name-concat default-directory x)))
                           glob-targets))
          (buf (dired-noselect default-directory)))
 
@@ -336,7 +336,7 @@ This command is intended to be used in `eshell-mode'."
   (interactive "sGlob: " eshell-mode)
   (let* ((glob-targets (flatten-tree pat))
          (targets (mapcar (lambda (x)
-                            (file-name-concat default-directory x))
+                            (expand-file-name (file-name-concat default-directory x)))
                           glob-targets))
          (buf (dired-noselect default-directory)))
 
