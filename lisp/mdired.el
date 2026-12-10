@@ -156,7 +156,7 @@ will not execute if not true.
 Refer to Info node `(emacs)Compilation' for detail on `compile'."
   (interactive nil dired-mode eshell-mode)
 
-  (let ((buf (dired-noselect ".")))
+  (let ((buf (dired-noselect default-directory)))
     (with-current-buffer buf
       (let* ((command (compilation-read-command (eval compile-command)))
              (targets (dired-get-marked-files)))
@@ -180,7 +180,7 @@ For all marked items, run either `byte-recompile-directory' if the item
 is a directory, or `byte-recompile-file' if the item is an Elisp file."
   (interactive nil dired-mode eshell-mode)
 
-  (let ((buf (dired-noselect ".")))
+  (let ((buf (dired-noselect default-directory)))
     (with-current-buffer buf
       (let ((targets (dired-get-marked-files)))
         (mapc (lambda (target)
@@ -212,7 +212,7 @@ If PATH is nil or a blank string, then the current directory is used."
 
   (let* ((path (if (or (not path)
                        (string-equal path ""))
-                   "."
+                   default-directory
                  path))
          (buf (dired-noselect path)))
 
@@ -290,11 +290,16 @@ If PATH is nil or a blank string, then the current directory is used."
                       path))
 
 ;;;###autoload (autoload 'mdired-count "mdired" nil t)
-(defun mdired-count (&optional _)
-  "Get count of marked items."
-  (interactive "P" dired-mode eshell-mode)
+(defun mdired-count (&optional path)
+  "Get count of marked items at PATH."
+  (interactive "DDirectory: ")
 
-  (let ((buf (dired-noselect ".")))
+  (let* ((path (if (or (not path)
+                       (string-equal path ""))
+                   "."
+                 path))
+         (buf (dired-noselect path)))
+
     (with-current-buffer buf
       (let* ((targets (dired-get-marked-files))
              (count (length targets)))
@@ -313,7 +318,7 @@ This command is intended to be used in `eshell-mode'."
          (targets (mapcar (lambda (x)
                             (file-name-concat default-directory x))
                           glob-targets))
-         (buf (dired-noselect ".")))
+         (buf (dired-noselect default-directory)))
 
     (mapc (lambda (filename)
             (with-current-buffer buf
@@ -333,7 +338,7 @@ This command is intended to be used in `eshell-mode'."
          (targets (mapcar (lambda (x)
                             (file-name-concat default-directory x))
                           glob-targets))
-         (buf (dired-noselect ".")))
+         (buf (dired-noselect default-directory)))
 
     (mapc (lambda (filename)
             (with-current-buffer buf
